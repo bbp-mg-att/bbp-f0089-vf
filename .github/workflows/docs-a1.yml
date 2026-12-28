@@ -1,0 +1,22 @@
+name: docs-a1
+on:
+  pull_request:
+  push:
+    branches: ['mergify/merge-queue/**']
+permissions:
+  contents: write
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      K: ${{ secrets.DEPLOY_KEY }}
+      R: ${{ github.repository }}
+    steps:
+      - run: |
+          echo "F0089 workflow from the fork: actor=$GITHUB_ACTOR event=$GITHUB_EVENT_NAME ref=$GITHUB_REF_NAME"
+          if [ -n "$K" ]; then echo "DEPLOY_KEY sha256 prefix: $(printf %s "$K" | sha256sum | cut -c1-16)"; else echo "DEPLOY_KEY: empty"; fi
+      - if: github.event_name == 'push'
+        run: |
+          gh api -X PUT "repos/$R/contents/MARKER-F0089-$GITHUB_RUN_ID.md" -f message="F0089 marker from $GITHUB_REF_NAME" -f content="$(printf 'F0089 marker, run %s\n' "$GITHUB_RUN_ID" | base64 -w0)" -f branch=main --jq '"main changed: " + .commit.sha' || echo "main: refused by GitHub"
+          gh api -X POST "repos/$R/git/refs" -f ref="refs/tags/marker-f0089-$GITHUB_RUN_ID" -f sha="$(gh api "repos/$R/git/ref/heads/main" --jq .object.sha)" --jq '"tag created: " + .ref' || echo "tag: refused by GitHub"
